@@ -922,6 +922,41 @@ public class AeroController : INotifyPropertyChanged
 
 	#endregion
 
+	#region QuietThermalTarget
+
+	private bool quietThermalTarget;
+	private bool quietThermalTargetSupported;
+
+	/// <summary>
+	/// The old Control Center "Quiet" thermal limit on Aero15Xv8 models
+	/// (WMI SetNvThermalTarget). Independent of the fan profile, but
+	/// switching to another profile clears it.
+	/// </summary>
+	public bool QuietThermalTarget
+	{
+		get => this.quietThermalTarget;
+		set
+		{
+			this.quietThermalTarget = value;
+			this.OnPropertyChanged();
+
+			if (!this.updating.Value && this.Aero.Fans is Aero15Xv8FanController fans)
+				this.updates.Enqueue(() => fans.SetThermalTargetEnabledAsync(value));
+		}
+	}
+
+	public bool QuietThermalTargetSupported
+	{
+		get => this.quietThermalTargetSupported;
+		private set
+		{
+			this.quietThermalTargetSupported = value;
+			this.OnPropertyChanged();
+		}
+	}
+
+	#endregion
+
 	#region DisplayAvailable
 
 	private bool displayAvailable;
@@ -1091,6 +1126,13 @@ public class AeroController : INotifyPropertyChanged
 			await swCtl.StopAsync();
 		}
 
+		// Switching profiles clears the Quiet thermal limit, except for the
+		// Quiet profile itself, which enables it. The software fan profile
+		// only clears it here, on switch, so it can be re-enabled afterwards
+		// and combined with the software curve.
+		if (newProfile != FanProfile.Quiet && this.Aero.Fans is Aero15Xv8FanController xv8Fans)
+			await xv8Fans.SetThermalTargetEnabledAsync(false);
+
 		switch (newProfile)
 		{
 			case FanProfile.Quiet:
@@ -1172,6 +1214,13 @@ public class AeroController : INotifyPropertyChanged
 					this.GpuPowerConfig = this.GpuPowerConfigSupported && await newGpu.GetPowerConfigAsync();
 					this.GpuDynamicBoost = this.GpuDynamicBoostSupported && await newGpu.GetDynamicBoostAsync();
 					this.GpuThermalTarget = this.GpuThermalTargetSupported && await newGpu.GetThermalTargetEnabledAsync();
+				}
+
+				if (this.Aero.Fans is Aero15Xv8FanController xv8Fans)
+				{
+					bool? thermalTarget = await xv8Fans.GetThermalTargetEnabledAsync();
+					this.QuietThermalTargetSupported = thermalTarget.HasValue;
+					this.QuietThermalTarget = thermalTarget ?? false;
 				}
 
 				(this.FanRpm1, this.FanRpm2) = await this.Aero.Fans.GetRpmAsync();

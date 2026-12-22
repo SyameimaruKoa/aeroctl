@@ -418,6 +418,13 @@
 								<Button Width="90" Height="23" Click="onEditSwConfigClicked">Config</Button>
 							</StackPanel>
 						</Grid>
+
+						<ToggleButton Margin="5" HorizontalAlignment="Left" Padding="8 2"
+						              IsChecked="{Binding Path=Controller.QuietThermalTarget}"
+						              IsEnabled="{Binding Path=Controller.QuietThermalTargetSupported}"
+						              ToolTip="Old Control Center Quiet thermal limit (WMI SetNvThermalTarget). Limits CPU power so the fans can stay quiet. Switching fan profiles clears it; it can be re-enabled afterwards, e.g. together with the software curve.">
+							Quiet thermal limit
+						</ToggleButton>
 					</StackPanel>
 				</GroupBox>
 			</StackPanel>

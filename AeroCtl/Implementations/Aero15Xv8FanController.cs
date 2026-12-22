@@ -79,6 +79,33 @@ public class Aero15Xv8FanController(AeroWmi wmi) : IFanController
 		}
 	}
 
+	/// <summary>
+	/// Gets whether the aggressive thermal target (the old Control Center
+	/// "Quiet" power limit) is supported, and its current state.
+	/// </summary>
+	public async Task<bool?> GetThermalTargetEnabledAsync()
+	{
+		try
+		{
+			return await wmi.InvokeGetAsync<byte>("GetNvThermalTarget") != 0;
+		}
+		catch (ManagementException) // Not supported on some models.
+		{
+			return null;
+		}
+	}
+
+	public async Task SetThermalTargetEnabledAsync(bool value)
+	{
+		try
+		{
+			await wmi.InvokeSetAsync<byte>("SetNvThermalTarget", value ? (byte)1 : (byte)0);
+		}
+		catch (ManagementException) // Not supported on some models.
+		{
+		}
+	}
+
 	#region IFanController
 
 	public async ValueTask<(int fan1, int fan2)> GetRpmAsync()
@@ -109,6 +136,7 @@ public class Aero15Xv8FanController(AeroWmi wmi) : IFanController
 		await this.SetCurrentFanStep(0);
 		await this.SetAutoFanStatus(false);
 		await this.SetSmartCoolingStatus(true);
+		await this.SetThermalTargetEnabledAsync(true);
 	}
 
 	public async ValueTask SetNormalAsync()
@@ -116,6 +144,7 @@ public class Aero15Xv8FanController(AeroWmi wmi) : IFanController
 		await this.SetFanFixedStatus(false);
 		await this.SetFanSpeed(false);
 		await this.SetSmartCoolingStatus(false);
+		await this.SetThermalTargetEnabledAsync(false);
 		await this.SetStepFanStatus(false);
 		await this.SetCurrentFanStep(0);
 		await this.SetAutoFanStatus(false);
@@ -126,6 +155,7 @@ public class Aero15Xv8FanController(AeroWmi wmi) : IFanController
 		await this.SetFanFixedStatus(false);
 		await this.SetFanSpeed(false);
 		await this.SetSmartCoolingStatus(false);
+		await this.SetThermalTargetEnabledAsync(false);
 		await this.SetStepFanStatus(false);
 		await this.SetCurrentFanStep(0);
 		await this.SetAutoFanStatus(true);
