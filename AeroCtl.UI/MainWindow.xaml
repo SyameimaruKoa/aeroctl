@@ -10,6 +10,7 @@
 	<Window.Resources>
 		<local:EnumBooleanConverter x:Key="EnumConv" />
 		<local:NotNullVisibilityConverter x:Key="NotNullVisConv" />
+		<local:BooleanVisibilityConverter x:Key="BoolVisConv" />
 		<local:DisplayFrequencyConverter x:Key="DispFreqConv" />
 		<local:BatteryStateConverter x:Key="BattConv" />
 		<Style TargetType="{x:Type CheckBox}">
@@ -87,12 +88,13 @@
 						<TextBlock Grid.Row="3" Grid.Column="0" Margin="2">Keyboard FW version</TextBlock>
 						<DockPanel Grid.Row="3" Grid.Column="1">
 							<Button DockPanel.Dock="Right" Click="onResetKeyboardClicked"
+						        Visibility="{Binding Path=Controller.RgbControlAvailable, Mode=OneWay, Converter={StaticResource BoolVisConv}}"
 							        ToolTip="Issues a hardware reset to the keyboard controller. Sometimes the firmware seems to break, in which case this button usually fixes it.">
 								Reset keyboard
 							</Button>
 							<Button DockPanel.Dock="Right" Click="onKeyboardRgbClicked"
 							        ToolTip="Sets the keyboard RGB color. Note: This sets the raw RGB values of the LEDs, which are not calibrated (e.g. selecting white does not necessarily look white)."
-							        IsEnabled="{Binding Path=Controller.RgbControlAvailable, Mode=OneWay}">
+							        Visibility="{Binding Path=Controller.RgbControlAvailable, Mode=OneWay, Converter={StaticResource BoolVisConv}}">
 								Set RGB
 							</Button>
 							<TextBox IsReadOnly="True" Text="{Binding Path=Controller.KeyboardFwVersion, Mode=OneWay}" />
@@ -117,34 +119,35 @@
 									<CheckBox IsChecked="{Binding Controller.BluetoothEnabled}" ToolTip="Hardware rfkill.">Bluetooth enabled</CheckBox>
 									<CheckBox IsChecked="{Binding Controller.CameraEnabled}" ToolTip="Built-in webcam toggle.">Camera enabled</CheckBox>
 								</StackPanel>
-								<StackPanel Margin="0 0 16 0" IsEnabled="{Binding Controller.GpuConfigAvailable}">
-									<CheckBox IsChecked="{Binding Controller.GpuAiBoost}" IsEnabled="{Binding Controller.GpuAiBoostSupported}"
+								<StackPanel Margin="0 0 16 0" IsEnabled="{Binding Controller.GpuConfigAvailable}"
+							            Visibility="{Binding Controller.GpuConfigAvailable, Converter={StaticResource BoolVisConv}}">
+									<CheckBox IsChecked="{Binding Controller.GpuAiBoost}" IsEnabled="{Binding Controller.GpuAiBoostSupported}" Visibility="{Binding Controller.GpuAiBoostSupported, Converter={StaticResource BoolVisConv}}"
 									          ToolTip="Seems to overclock the GPU a little.">
 										GPU boost / OC
 									</CheckBox>
 									<CheckBox IsChecked="{Binding Controller.GpuPowerConfig}"
-									          IsEnabled="{Binding Controller.GpuPowerConfigSupported}" ToolTip="+10W TDP.">
+									          IsEnabled="{Binding Controller.GpuPowerConfigSupported}" Visibility="{Binding Controller.GpuPowerConfigSupported, Converter={StaticResource BoolVisConv}}" ToolTip="+10W TDP.">
 										GPU power config
 									</CheckBox>
 									<CheckBox IsChecked="{Binding Controller.GpuDynamicBoost}"
-									          IsEnabled="{Binding Controller.GpuDynamicBoostSupported}"
+									          IsEnabled="{Binding Controller.GpuDynamicBoostSupported}" Visibility="{Binding Controller.GpuDynamicBoostSupported, Converter={StaticResource BoolVisConv}}"
 									          ToolTip="GPU dynamic TDP depends on CPU TDP.">
 										GPU dynamic boost
 									</CheckBox>
 									<CheckBox IsChecked="{Binding Controller.GpuThermalTarget}"
-									          IsEnabled="{Binding Controller.GpuThermalTargetSupported}"
+									          IsEnabled="{Binding Controller.GpuThermalTargetSupported}" Visibility="{Binding Controller.GpuThermalTargetSupported, Converter={StaticResource BoolVisConv}}"
 									          ToolTip="Limits CPU (and possibly GPU) power and turns off fans if they are below some thermal threshold (about 55°C).">
 										Aggressive thermal target
 									</CheckBox>
 								</StackPanel>
 								<StackPanel Margin="0 0 16 0">
 									<CheckBox IsChecked="{Binding Controller.SleepUsbCharge}"
-									          IsEnabled="{Binding Controller.SleepUsbChargeSupported}"
+									          IsEnabled="{Binding Controller.SleepUsbChargeSupported}" Visibility="{Binding Controller.SleepUsbChargeSupported, Converter={StaticResource BoolVisConv}}"
 									          ToolTip="Enables USB charging when the device is sleeping (suspend to RAM). Might not work on all models.">
 										Sleep USB charge
 									</CheckBox>
 									<CheckBox IsChecked="{Binding Controller.HibernationUsbCharge}"
-									          IsEnabled="{Binding Controller.HibernationUsbChargeSupported}"
+									          IsEnabled="{Binding Controller.HibernationUsbChargeSupported}" Visibility="{Binding Controller.HibernationUsbChargeSupported, Converter={StaticResource BoolVisConv}}"
 									          ToolTip="Enables USB charging when the device is hibernating (suspend to disk). Might not work on all models.">
 										Hibernation USB charge
 									</CheckBox>
@@ -314,7 +317,7 @@
 							<StackPanel Orientation="Horizontal" Grid.Column="2" VerticalAlignment="Center"
 							            ToolTip="Alternate profile that is activated when you press the fan Fn key.">
 								<TextBlock Margin="0 0 5 0" VerticalAlignment="Center">Alt. profile</TextBlock>
-								<ComboBox ItemsSource="{Binding Source={local:Enumeration {x:Type local:FanProfile}}}"
+								<ComboBox ItemsSource="{Binding Path=Controller.FanProfileChoices}"
 								          DisplayMemberPath="Description"
 								          SelectedValue="{Binding Controller.FanProfileAlt}" SelectedValuePath="Value" />
 							</StackPanel>
@@ -387,22 +390,26 @@
 
 							<RadioButton Grid.Row="2" Grid.Column="0"
 							             IsChecked="{Binding Path=Controller.FanProfile, Converter={StaticResource EnumConv}, ConverterParameter={x:Static local:FanProfile.Auto}}"
-							             DockPanel.Dock="Left" Name="FanProfileAuto">
+							             DockPanel.Dock="Left" Name="FanProfileAuto"
+							             Visibility="{Binding Path=Controller.FanAutoSupported, Converter={StaticResource BoolVisConv}}">
 								Auto
 							</RadioButton>
 							<Slider Grid.Row="2" Grid.Column="1" Minimum="0" Maximum="1" SmallChange="0.05" LargeChange="0.25"
 							        TickPlacement="BottomRight" TickFrequency="0.25"
 							        IsSnapToTickEnabled="False" Value="{Binding Path=Controller.AutoFanAdjust}"
-							        IsEnabled="{Binding ElementName=FanProfileAuto, Path=IsChecked}" />
+							        IsEnabled="{Binding ElementName=FanProfileAuto, Path=IsChecked}"
+							        Visibility="{Binding Path=Controller.FanAutoSupported, Converter={StaticResource BoolVisConv}}" />
 
 							<RadioButton Grid.Row="3" Grid.Column="0"
 							             IsChecked="{Binding Path=Controller.FanProfile, Converter={StaticResource EnumConv}, ConverterParameter={x:Static local:FanProfile.Custom}}"
 							             DockPanel.Dock="Left" Name="FanProfileCustom"
+							             Visibility="{Binding Path=Controller.FanCustomSupported, Converter={StaticResource BoolVisConv}}"
 							             ToolTip="A rather limited hardware/firmware-controlled customizable fan curve. Only supports exactly 15 steps with no interpolation between them. Consider using the software-controlled custom fan instead.">
 								Custom (hardware)
 							</RadioButton>
 							<Button Grid.Row="3" Grid.Column="1" Width="90" Height="23" HorizontalAlignment="Left"
-							        IsEnabled="{Binding ElementName=FanProfileCustom, Path=IsChecked}" Click="onEditHwCurveClicked">
+							        IsEnabled="{Binding ElementName=FanProfileCustom, Path=IsChecked}" Click="onEditHwCurveClicked"
+							        Visibility="{Binding Path=Controller.FanCustomSupported, Converter={StaticResource BoolVisConv}}">
 								Edit Curve
 							</Button>
 
@@ -419,12 +426,12 @@
 							</StackPanel>
 						</Grid>
 
-						<ToggleButton Margin="5" HorizontalAlignment="Left" Padding="8 2"
+						<CheckBox Margin="5" HorizontalAlignment="Left" VerticalAlignment="Center"
 						              IsChecked="{Binding Path=Controller.QuietThermalTarget}"
 						              IsEnabled="{Binding Path=Controller.QuietThermalTargetSupported}"
 						              ToolTip="Old Control Center Quiet thermal limit (WMI SetNvThermalTarget). Limits CPU power so the fans can stay quiet. Switching fan profiles clears it; it can be re-enabled afterwards, e.g. together with the software curve.">
 							Quiet thermal limit
-						</ToggleButton>
+						</CheckBox>
 					</StackPanel>
 				</GroupBox>
 			</StackPanel>

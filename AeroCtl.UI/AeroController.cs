@@ -1068,6 +1068,39 @@ public class AeroController : INotifyPropertyChanged
 
 	#endregion
 
+	#region FanProfileSupport
+
+	/// <summary>
+	/// Whether the Auto fan profile is implemented by this model's fan
+	/// controller. Aero15Xv8 models (e.g. AERO 15-X9) throw
+	/// <see cref="NotSupportedException"/> for it.
+	/// </summary>
+	public bool FanAutoSupported => this.Aero.Fans is not Aero15Xv8FanController;
+
+	/// <summary>
+	/// Whether the Custom (hardware) fan profile is implemented by this
+	/// model's fan controller. Aero15Xv8 models (e.g. AERO 15-X9) throw
+	/// <see cref="NotSupportedException"/> for it and for the fan curve.
+	/// </summary>
+	public bool FanCustomSupported => this.Aero.Fans is not Aero15Xv8FanController;
+
+	/// <summary>
+	/// Fan profiles offered in the alternate-profile selector, excluding
+	/// profiles this model's fan controller does not implement.
+	/// </summary>
+	public IReadOnlyList<EnumerationExtension.EnumerationMember> FanProfileChoices =>
+		Enum.GetValues<FanProfile>()
+			.Where(profile => profile switch
+			{
+				FanProfile.Auto => this.FanAutoSupported,
+				FanProfile.Custom => this.FanCustomSupported,
+				_ => true,
+			})
+			.Select(profile => new EnumerationExtension.EnumerationMember(profile, profile.ToString()))
+			.ToArray();
+
+	#endregion
+
 	#region RgbControlAvailable
 
 	public bool RgbControlAvailable => this.Aero.Keyboard.Rgb != null;
