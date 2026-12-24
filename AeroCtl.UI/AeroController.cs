@@ -241,15 +241,22 @@ public class AeroController : INotifyPropertyChanged
 
 	#region AutoStaticControl
 
+	/// <summary>
+	/// Whether Auto Static Control (OLED burn-in dimming) applies to this
+	/// model. Aero15Xv8 models (e.g. AERO 15-X9) have LCD panels, so ASC
+	/// is hidden and never runs there; OLED models (P7 etc.) keep it.
+	/// </summary>
+	public bool AutoStaticControlSupported => this.Aero.Fans is not Aero15Xv8FanController;
+
 	public bool AutoStaticControl
 	{
-		get => this.autoStaticControl.IsEnabled;
+		get => this.AutoStaticControlSupported && this.autoStaticControl.IsEnabled;
 		set
 		{
-			this.autoStaticControl.IsEnabled = value;
+			this.autoStaticControl.IsEnabled = this.AutoStaticControlSupported && value;
 			this.OnPropertyChanged();
 
-			if (!this.loading)
+			if (!this.loading && this.AutoStaticControlSupported)
 			{
 				AeroSettings.Default.AutoStaticControl = value;
 				AeroSettings.Save();
