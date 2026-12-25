@@ -1,5 +1,10 @@
 # AeroCtl
 
+> **これはフォークである。** 本家は GitLab の [wtwrp/aeroctl](https://gitlab.com/wtwrp/aeroctl) で、GitHub 上ではフォーク表示にならぬため、本リポジトリは本家のミラーに作業ブランチを足した形になっておる。
+>
+> **機種限定。** 本フォークの変更（Quiet thermal limit 等）は AERO 15-X9（SKU `P65XV9`）向けである。他機種では未検証で、その機種で機能せぬ UI は非表示になる。
+
+
 This is a replacement for the Gigabyte "SmartManager" and/or "ControlCenter" found on the Gigabyte AERO series of notebooks. These apps can not simply be uninstalled without losing some functionality, such as Fn key support (Wifi toggle, display brightness, ...). Since these programs contain a lot of bloat and even require Intel XTU to be running at all times, and are generally pretty bad (how did they even pass QA with typos all over the place?), there was a need to replace them with something minimalist that covers everything not already covered by either standard Windows settings or dedicated tools like ThrottleStop, HWiNFO, etc. It currently implements:
 
 * Querying system information such as Model/SKU strings, BIOS/firmware versions and CPU/GPU temperature.
