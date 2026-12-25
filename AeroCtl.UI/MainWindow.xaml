@@ -120,7 +120,7 @@
 											<Setter Property="Text" Value="OFF" />
 											<Setter Property="Foreground" Value="Gray" />
 											<Style.Triggers>
-												<DataTrigger Binding="{Binding Path=Controller.QuietThermalTarget}" Value="True">
+												<DataTrigger Binding="{Binding Path=Controller.QuietThermalTargetActual}" Value="True">
 													<Setter Property="Text" Value="ON" />
 													<Setter Property="Foreground" Value="DarkGreen" />
 												</DataTrigger>
@@ -449,7 +449,7 @@
 						<CheckBox Margin="5" HorizontalAlignment="Left" VerticalAlignment="Center"
 						              IsChecked="{Binding Path=Controller.QuietThermalTarget}"
 						              IsEnabled="{Binding Path=Controller.QuietThermalTargetSupported}"
-						              ToolTip="Old Control Center Quiet thermal limit (WMI SetNvThermalTarget). Limits CPU power so the fans can stay quiet. Switching fan profiles clears it; it can be re-enabled afterwards, e.g. together with the software curve.">
+						              ToolTip="Old Control Center Quiet thermal limit (WMI SetNvThermalTarget). Limits CPU power so the fans can stay quiet. Switching fan profiles clears it; it can be re-enabled afterwards, e.g. together with the software curve. The setting is remembered and restored after sleep, session switches and restarts.">
 							Quiet thermal limit
 						</CheckBox>
 					</StackPanel>

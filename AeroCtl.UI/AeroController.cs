@@ -661,6 +661,7 @@ public class AeroController : INotifyPropertyChanged
 		get => this.fanProfile;
 		set
 		{
+			bool changed = this.fanProfile != value;
 			this.fanProfile = value;
 			this.OnPropertyChanged();
 
@@ -668,8 +669,17 @@ public class AeroController : INotifyPropertyChanged
 
 			if (!this.loading)
 			{
+				// A deliberate profile switch clears the Quiet thermal
+				// limit (the Quiet profile itself enables it). Re-applying
+				// the same profile after sleep/session switch/restart
+				// does not go through here and must not clear it.
+				if (changed)
+					this.quietThermalTarget = value == FanProfile.Quiet;
+
 				AeroSettings.Default.FanProfile = (int)value;
+				AeroSettings.Default.QuietThermalTarget = this.quietThermalTarget;
 				AeroSettings.Save();
+				this.OnPropertyChanged(nameof(this.QuietThermalTarget));
 			}
 		}
 	}
@@ -925,12 +935,18 @@ public class AeroController : INotifyPropertyChanged
 	#region QuietThermalTarget
 
 	private bool quietThermalTarget;
+	private bool quietThermalTargetActual;
 	private bool quietThermalTargetSupported;
+	private DateTime lastThermalTargetCorrection = DateTime.MinValue;
 
 	/// <summary>
-	/// The old Control Center "Quiet" thermal limit on Aero15Xv8 models
-	/// (WMI SetNvThermalTarget). Independent of the fan profile, but
-	/// switching to another profile clears it.
+	/// Desired state of the old Control Center "Quiet" thermal limit on
+	/// Aero15Xv8 models (WMI SetNvThermalTarget), as checked by the user.
+	/// Persisted in the settings and re-applied on startup and after
+	/// sleep/session switches, where the firmware or the fan profile
+	/// re-apply would otherwise clear it. Switching fan profiles clears
+	/// it (see <see cref="FanProfile"/>); it can be re-enabled afterwards,
+	/// e.g. together with the software curve.
 	/// </summary>
 	public bool QuietThermalTarget
 	{
@@ -940,10 +956,38 @@ public class AeroController : INotifyPropertyChanged
 			this.quietThermalTarget = value;
 			this.OnPropertyChanged();
 
+			if (!this.loading && !this.updating.Value)
+			{
+				AeroSettings.Default.QuietThermalTarget = value;
+				AeroSettings.Save();
+			}
+
 			if (!this.updating.Value && this.Aero.Fans is Aero15Xv8FanController fans)
 				this.updates.Enqueue(() => fans.SetThermalTargetEnabledAsync(value));
 		}
 	}
+
+	/// <summary>
+	/// Actual firmware state of the Quiet thermal limit, read back via
+	/// WMI GetNvThermalTarget. This is what the status display shows;
+	/// it may briefly differ from the desired state.
+	/// </summary>
+	public bool QuietThermalTargetActual
+	{
+		get => this.quietThermalTargetActual;
+		private set
+		{
+			this.quietThermalTargetActual = value;
+			this.OnPropertyChanged();
+		}
+	}
+
+	/// <summary>
+	/// The thermal limit state that should be in effect: the user's
+	/// desired state, or always on while the Quiet profile is active.
+	/// </summary>
+	private bool EffectiveQuietThermalTarget =>
+		this.quietThermalTarget || this.fanProfile == FanProfile.Quiet;
 
 	public bool QuietThermalTargetSupported
 	{
@@ -1138,6 +1182,7 @@ public class AeroController : INotifyPropertyChanged
 			this.ChargeStop = s.ChargeStop >= 0 ? s.ChargeStop : 97;
 			this.SoftwareFanConfig = s.SoftwareFanConfig ?? new FanConfig();
 			this.AutoStaticControl = s.AutoStaticControl;
+			this.QuietThermalTarget = s.QuietThermalTarget;
 		}
 		finally
 		{
@@ -1159,12 +1204,12 @@ public class AeroController : INotifyPropertyChanged
 			await swCtl.StopAsync();
 		}
 
-		// Switching profiles clears the Quiet thermal limit, except for the
-		// Quiet profile itself, which enables it. The software fan profile
-		// only clears it here, on switch, so it can be re-enabled afterwards
-		// and combined with the software curve.
-		if (newProfile != FanProfile.Quiet && this.Aero.Fans is Aero15Xv8FanController xv8Fans)
-			await xv8Fans.SetThermalTargetEnabledAsync(false);
+		// The profile setters below clear the Quiet thermal limit (the
+		// Quiet profile enables it). A deliberate switch already updated
+		// the desired state in the FanProfile setter, so restoring the
+		// desired state after applying the profile keeps the limit on
+		// across sleep/session-switch/restart re-applies, where the
+		// user did not switch anything.
 
 		switch (newProfile)
 		{
@@ -1192,6 +1237,9 @@ public class AeroController : INotifyPropertyChanged
 			default:
 				throw new InvalidEnumArgumentException(nameof(this.FanProfile), (int)newProfile, typeof(FanProfile));
 		}
+
+		if (this.Aero.Fans is Aero15Xv8FanController xv8Fans)
+			await xv8Fans.SetThermalTargetEnabledAsync(this.EffectiveQuietThermalTarget);
 	}
 
 	public async Task UpdateAsync(UpdateMode mode)
@@ -1253,7 +1301,18 @@ public class AeroController : INotifyPropertyChanged
 				{
 					bool? thermalTarget = await xv8Fans.GetThermalTargetEnabledAsync();
 					this.QuietThermalTargetSupported = thermalTarget.HasValue;
-					this.QuietThermalTarget = thermalTarget ?? false;
+					this.QuietThermalTargetActual = thermalTarget ?? false;
+
+					// The EC may drop the limit across sleep on its own.
+					// Nudge it back to the desired state, throttled so a
+					// firmware that keeps refusing is not hammered.
+					if (thermalTarget.HasValue
+						&& thermalTarget.Value != this.EffectiveQuietThermalTarget
+						&& DateTime.UtcNow - this.lastThermalTargetCorrection >= TimeSpan.FromSeconds(15))
+					{
+						this.lastThermalTargetCorrection = DateTime.UtcNow;
+						await xv8Fans.SetThermalTargetEnabledAsync(this.EffectiveQuietThermalTarget);
+					}
 				}
 
 				(this.FanRpm1, this.FanRpm2) = await this.Aero.Fans.GetRpmAsync();

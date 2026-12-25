@@ -22,6 +22,7 @@ public class AeroSettings
 	public uint DisplayFrequencyDc { get; set; }
 	public int ChargeStop { get; set; } = -1;
 	public bool AutoStaticControl { get; set; }
+	public bool QuietThermalTarget { get; set; }
 
 	private static readonly string configPath;
 	public static AeroSettings Default { get; } = new();
